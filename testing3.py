@@ -31,7 +31,13 @@ model = MultinomialNB()
 model.fit(X_train_count, y_train)
 y_pred = model.predict(X_test_count)
 
-print("Accuracy:", round(accuracy_score(y_test, y_pred), 4))
+# A zero vector contains no words seen during training. Report how much
+# of the test set can actually use the learned vocabulary.
+covered = X_test_count.getnnz(axis=1) > 0
+print("Vocabulary coverage:", int(covered.sum()), "of", len(covered))
+if covered.any():
+    print("Accuracy on covered messages:", round(accuracy_score(y_test[covered], y_pred[covered]), 4))
+print("Accuracy:",  round(accuracy_score(y_test, y_pred), 4))
 print("\nConfusion matrix (rows=true, columns=predicted):")
 print(confusion_matrix(y_test, y_pred))
 print("\nClassification report:")
@@ -43,5 +49,10 @@ examples = [
     "Free entry to win a prize, reply now!",
 ]
 print("\nExample predictions:")
-for message, prediction in zip(examples, model.predict(vectorizer.transform(examples))):
+example_counts = vectorizer.transform(examples)
+for message, row in zip(examples, example_counts):
+    if row.nnz == 0:
+        print(f"UNKNOWN (no known words): {message}")
+        continue
+    prediction = model.predict(row)[0]
     print(f"{'SPAM' if prediction == 1 else 'HAM'}: {message}")
