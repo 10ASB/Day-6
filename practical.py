@@ -23,4 +23,17 @@ model = make_pipeline(CountVectorizer(), MultinomialNB()).fit(a,c)
 print('Synthetic template scores are for debugging only.')
 print(confusion_matrix(d,model.predict(b)),classification_report(d,model.predict(b),zero_division=0))
 assert set(model.classes_) == {'ham','spam'}
-print(model.predict(['claim free prize', 'meet for review']))
+def predict_sms(messages):
+    # Unseen words leave only the class prior, which is not message evidence.
+    normalized = [' '.join(message.casefold().split()) for message in messages]
+    if not normalized:
+        return []
+    features = model[0].transform(normalized)
+    labels = model[1].predict(features)
+    return [label if count else None for label, count in zip(labels, features.getnnz(axis=1))]
+
+
+print(predict_sms(['claim free prize', 'meet for review']))
+assert predict_sms(['', '!!!']) == [None, None]
+assert predict_sms([]) == []
+assert predict_sms(['  CLAIM   FREE  ']) == predict_sms(['claim free'])
